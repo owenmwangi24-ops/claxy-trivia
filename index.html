@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Claxy Trivia Arena</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #141b29;
+      --card-2: #1c263a;
+      --text: #f3f6fb;
+      --muted: #93a1b8;
+      --accent: #00d4ff;
+      --good: #16c784;
+      --bad: #ea3943;
+      --warn: #f5b700;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #172238, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 14px;
+    }
+    .app { max-width: 460px; margin: 0 auto; }
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .brand { font-weight: 800; font-size: 18px; letter-spacing: 0.3px; }
+    .pill {
+      background: var(--card-2); border: 1px solid rgba(255,255,255,0.08);
+      padding: 6px 10px; border-radius: 999px; font-size: 12px; color: var(--muted);
+    }
+    .grid-stats {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+    }
+    .stat {
+      background: var(--card); border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 12px; padding: 10px; text-align: center;
+    }
+    .stat .label { font-size: 11px; color: var(--muted); }
+    .stat .val { font-size: 17px; font-weight: 800; margin-top: 2px; }
+    .tabs {
+      display: flex; gap: 6px; margin-bottom: 12px;
+    }
+    .tab {
+      flex: 1; padding: 9px; border-radius: 10px; border: none;
+      background: var(--card); color: var(--muted); font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .tab.active { background: var(--accent); color: #061018; }
+    .card {
+      background: var(--card); border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 16px; padding: 16px; margin-bottom: 12px;
+    }
+    .timer-wrap {
+      height: 7px; background: var(--card-2); border-radius: 999px; overflow: hidden; margin-bottom: 12px;
+    }
+    .timer-bar {
+      height: 100%; width: 100%; background: linear-gradient(90deg, var(--good), var(--warn), var(--bad));
+      transition: width 0.2s linear;
+    }
+    .cat-row {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px;
+    }
+    .cat-btn {
+      white-space: nowrap; padding: 6px 11px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.1); background: var(--card-2);
+      color: var(--text); font-size: 12px; cursor: pointer;
+    }
+    .cat-btn.active { border-color: var(--accent); color: var(--accent); }
+    .q-text { font-size: 17px; font-weight: 700; line-height: 1.35; margin: 6px 0 14px; }
+    .opt {
+      width: 100%; text-align: left; padding: 13px 14px; margin-bottom: 8px;
+      border-radius: 12px; border: 1px solid rgba(255,255,255,0.09);
+      background: var(--card-2); color: var(--text); font-size: 15px; font-weight: 600;
+      cursor: pointer;
+    }
+    .opt.correct { background: rgba(22,199,132,0.2); border-color: var(--good); }
+    .opt.wrong { background: rgba(234,57,67,0.2); border-color: var(--bad); }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .btn {
+      padding: 12px; border-radius: 12px; border: none; font-weight: 800; font-size: 13px; cursor: pointer;
+    }
+    .btn-warn { background: var(--warn); color: #111; }
+    .btn-good { background: var(--good); color: #061810; }
+    .btn-ghost { background: var(--card-2); color: var(--text); width: 100%; margin-top: 8px; }
+    .msg { font-size: 13px; color: var(--muted); min-height: 18px; margin-top: 8px; text-align: center; }
+    .hidden { display: none; }
+    .ref-box {
+      background: var(--bg); border: 1px dashed rgba(255,255,255,0.2);
+      border-radius: 10px; padding: 10px; font-size: 12px; word-break: break-all; color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="brand">Claxy Trivia Arena</div>
+      <div class="pill" id="user-badge">@player</div>
+    </div>
+
+    <div class="grid-stats">
+      <div class="stat"><div class="label">Points</div><div class="val" id="pts">0</div></div>
+      <div class="stat"><div class="label">Lives</div><div class="val" id="lives">3</div></div>
+      <div class="stat"><div class="label">Streak</div><div class="val" id="streak">0🔥</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="play" onclick="switchTab('play')">Play</button>
+      <button class="tab" data-tab="pool" onclick="switchTab('pool')">Pool & Claim</button>
+      <button class="tab" data-tab="invite" onclick="switchTab('invite')">Invite</button>
+    </div>
+
+    <!-- PLAY TAB -->
+    <div id="tab-play">
+      <div class="cat-row" id="cat-row"></div>
+      <div class="card">
+        <div class="timer-wrap"><div class="timer-bar" id="timer-bar"></div></div>
+        <div class="q-text" id="q-text">Loading...</div>
+        <div id="opts"></div>
+        <div class="actions">
+          <button class="btn btn-warn" onclick="rewardedAction('hint')">Ad: 50/50 Hint</button>
+          <button class="btn btn-good" onclick="rewardedAction('lives')">Ad: +2 Lives</button>
+        </div>
+        <div class="msg" id="msg"></div>
+      </div>
+    </div>
+
+    <!-- POOL TAB -->
+    <div id="tab-pool" class="hidden">
+      <div class="card">
+        <h3 style="margin:0 0 8px;">Daily Ad Reward Pool</h3>
+        <p style="margin:0 0 10px; font-size:13px; color:var(--muted); line-height:1.45;">
+          Payouts come from a share of daily ad revenue—never fixed promises. Connect a backend to verify claims before sending TON/USDT.
+        </p>
+        <div class="pill" id="est-share">Estimated pool weight: 0.00%</div>
+        <button class="btn btn-good" style="width:100%; margin-top:12px;" onclick="rewardedAction('boost')">
+          Watch Ad for +25 Bonus Points
+        </button>
+        <div class="msg" id="pool-msg"></div>
+      </div>
+    </div>
+
+    <!-- INVITE TAB -->
+    <div id="tab-invite" class="hidden">
+      <div class="card">
+        <h3 style="margin:0 0 8px;">Your Referral Link</h3>
+        <p style="margin:0 0 10px; font-size:13px; color:var(--muted);">
+          Share this with friends. Track active referrals on your server to prevent multi-account abuse.
+        </p>
+        <div class="ref-box" id="ref-link">https://t.me/ClaxyTriviaArenaBot?start=ref_guest</div>
+        <button class="btn btn-ghost" onclick="copyRef()">Copy Link</button>
+        <div class="msg" id="ref-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BOT_USERNAME = "ClaxyTriviaArenaBot";
+    const ADSGRAM_BLOCK_ID = "YOUR_ADSGRAM_BLOCK_ID"; // Replace after AdsGram approval
+    const QUESTION_SECONDS = 15;
+
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+    const uid = tgUser ? tgUser.id : "guest";
+    document.getElementById("user-badge").innerText = tgUser && tgUser.username ? `@${tgUser.username}` : `ID:${uid}`;
+
+    const STORAGE_KEY = `claxy_trivia_${uid}`;
+    const state = Object.assign({ pts: 0, lives: 3, streak: 0, qIndex: 0, cat: "All" }, JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"));
+
+    const BANK = [
+      { cat: "Kenya & Africa", q: "Which dam in Murang'a County is famous for supplying water to Nairobi?", o: ["Turkwel", "Ndakaini", "Masinga", "Kamburu"], a: 1 },
+      { cat: "General", q: "Which planet has the most prominent ring system?", o: ["Mars", "Jupiter", "Saturn", "Neptune"], a: 2 },
+      { cat: "Sports", q: "How many players start on the field for one football team?", o: ["9", "10", "11", "12"], a: 2 },
+      { cat: "Crypto/Tech", q: "Which network is Telegram's MiniPay wallet built on?", o: ["Celo", "Bitcoin", "Monero", "Cardano"], a: 0 },
+      { cat: "General", q: "What gas do plants absorb from the atmosphere for photosynthesis?", o: ["Oxygen", "Nitrogen", "Carbon dioxide", "Helium"], a: 2 },
+      { cat: "Crypto/Tech", q: "What does HTTP stand for?", o: ["HyperText Transfer Protocol", "High Transfer Text Process", "Host Terminal Type Path", "Hyperlink Tool Protocol"], a: 0 }
+    ];
+
+    const CATS = ["All", "Kenya & Africa", "General", "Sports", "Crypto/Tech"];
+    let timerId = null;
+    let timeLeft = QUESTION_SECONDS;
+    let locked = false;
+
+    let adController = null;
+    if (window.Adsgram && ADSGRAM_BLOCK_ID !== "YOUR_ADSGRAM_BLOCK_ID") {
+      try { adController = window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID }); } catch (_) {}
+    }
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderStats();
+    }
+
+    function renderStats() {
+      document.getElementById("pts").innerText = state.pts;
+      document.getElementById("lives").innerText = state.lives;
+      document.getElementById("streak").innerText = `${state.streak}🔥`;
+      const weight = Math.min(25, (state.pts / 1000) * 5).toFixed(2);
+      document.getElementById("est-share").innerText = `Estimated pool weight: ${weight}%`;
+      document.getElementById("ref-link").innerText = `https://t.me/${BOT_USERNAME}?start=ref_${uid}`;
+    }
+
+    function switchTab(name) {
+      ["play", "pool", "invite"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== name);
+        document.querySelector(`.tab[data-tab="${t}"]`).classList.toggle("active", t === name);
+      });
+    }
+
+    function renderCats() {
+      const row = document.getElementById("cat-row");
+      row.innerHTML = "";
+      CATS.forEach(c => {
+        const b = document.createElement("button");
+        b.className = `cat-btn ${state.cat === c ? "active" : ""}`;
+        b.innerText = c;
+        b.onclick = () => { state.cat = c; state.qIndex = 0; save(); renderCats(); loadQuestion(); };
+        row.appendChild(b);
+      });
+    }
+
+    function filteredQuestions() {
+      if (state.cat === "All") return BANK;
+      const list = BANK.filter(x => x.cat === state.cat);
+      return list.length ? list : BANK;
+    }
+
+    function startTimer() {
+      clearInterval(timerId);
+      timeLeft = QUESTION_SECONDS;
+      updateTimerBar();
+      timerId = setInterval(() => {
+        if (locked) return;
+        timeLeft -= 0.2;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          clearInterval(timerId);
+          handleTimeout();
+        }
+        updateTimerBar();
+      }, 200);
+    }
+
+    function updateTimerBar() {
+      document.getElementById("timer-bar").style.width = `${(timeLeft / QUESTION_SECONDS) * 100}%`;
+    }
+
+    function loadQuestion() {
+      locked = false;
+      const list = filteredQuestions();
+      const item = list[state.qIndex % list.length];
+      document.getElementById("q-text").innerText = item.q;
+      const opts = document.getElementById("opts");
+      opts.innerHTML = "";
+
+      if (state.lives <= 0) {
+        document.getElementById("q-text").innerText = "No lives left. Tap 'Ad: +2 Lives' to keep playing.";
+        clearInterval(timerId);
+        return;
+      }
+
+      item.o.forEach((text, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "opt";
+        btn.innerText = text;
+        btn.onclick = () => answer(idx, item.a, btn);
+        opts.appendChild(btn);
+      });
+      startTimer();
+    }
+
+    function answer(idx, correctIdx, btn) {
+      if (locked) return;
+      locked = true;
+      clearInterval(timerId);
+      const all = [...document.querySelectorAll(".opt")];
+      all.forEach(b => b.disabled = true);
+
+      if (idx === correctIdx) {
+        btn.classList.add("correct");
+        state.streak += 1;
+        const speedBonus = Math.round(timeLeft);
+        const earned = 10 + speedBonus + Math.min(20, state.streak * 2);
+        state.pts += earned;
+        setMsg(`Correct! +${earned} pts (streak ${state.streak})`);
+      } else {
+        btn.classList.add("wrong");
+        if (all[correctIdx]) all[correctIdx].classList.add("correct");
+        state.streak = 0;
+        state.lives = Math.max(0, state.lives - 1);
+        setMsg("Wrong answer! -1 life");
+      }
+      state.qIndex += 1;
+      save();
+      setTimeout(loadQuestion, 1000);
+    }
+
+    function handleTimeout() {
+      if (locked) return;
+      locked = true;
+      state.streak = 0;
+      state.lives = Math.max(0, state.lives - 1);
+      state.qIndex += 1;
+      save();
+      setMsg("Time's up! -1 life");
+      setTimeout(loadQuestion, 900);
+    }
+
+    function setMsg(text) {
+      document.getElementById("msg").innerText = text;
+      document.getElementById("pool-msg").innerText = text;
+    }
+
+    async function rewardedAction(kind) {
+      const grant = () => {
+        if (kind === "lives") { state.lives += 2; setMsg("+2 lives added!"); }
+        if (kind === "boost") { state.pts += 25; setMsg("+25 bonus points added!"); }
+        if (kind === "hint") {
+          const list = filteredQuestions();
+          const item = list[state.qIndex % list.length];
+          const btns = [...document.querySelectorAll(".opt")];
+          let hidden = 0;
+          btns.forEach((b, i) => {
+            if (i !== item.a && hidden < 2 && !b.disabled) {
+              b.style.opacity = "0.2";
+              b.disabled = true;
+              hidden++;
+            }
+          });
+          setMsg("50/50 hint applied!");
+        }
+        save();
+        if (kind === "lives") loadQuestion();
+      };
+
+      if (adController) {
+        try {
+          await adController.show();
+          grant();
+        } catch (_) {
+          setMsg("Ad not completed or unavailable.");
+        }
+      } else {
+        // Preview mode before AdsGram approval
+        grant();
+      }
+    }
+
+    function copyRef() {
+      const text = document.getElementById("ref-link").innerText;
+      navigator.clipboard?.writeText(text).then(() => {
+        document.getElementById("ref-msg").innerText = "Copied referral link.";
+      }).catch(() => {
+        document.getElementById("ref-msg").innerText = "Long-press the link above to copy.";
+      });
+    }
+
+    renderCats();
+    renderStats();
+    loadQuestion();
+  </script>
+</body>
+</html>
